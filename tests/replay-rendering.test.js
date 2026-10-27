@@ -2,6 +2,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from '../src/game/engine/replay.js';
 
+test('replay draws the matching castling mark on both eligible piece types', () => {
+  const drawn = [];
+  const game = { pieceImages: { king: { complete: true }, castle_rook: { complete: true } },
+    drawCastlingMarker: (...args) => drawn.push(args) };
+  register(game);
+  const context = { drawImage() {} };
+  for (const piece of ['king', 'castle_rook']) {
+    game.drawReplayPlayerPiece(context, piece, 1, 2, 0, 0, 40, true);
+    game.drawReplayPlayerPiece(context, piece, 1, 2, 0, 0, 40, false);
+  }
+  assert.equal(drawn.length, 2);
+});
+
 test('replay pieces have a fallback while their sprite is unavailable', () => {
   const game = { pieceImages: { rook: { complete: false } } };
   register(game);

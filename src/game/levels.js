@@ -2495,7 +2495,7 @@ export const levels = [
       "bombs": [],
       "fog": false,
       "createdAt": "2026-05-27T05:47:59.907Z",
-      "blockTip": "Try castling! Click the king, then an eligible special rook."
+      "blockTip": "Try castling!"
     },
 
     // puzzle 54
@@ -2751,7 +2751,7 @@ export const levels = [
         {
       "version": "1.3",
       "name": "Puzzle 58",
-      "blockTip": "Want to castle? Neither the king nor special rook can have moved!",
+      "blockTip": "Try castling!",
       "rows": 10,
       "cols": 16,
       "board": [
@@ -2874,7 +2874,7 @@ export const levels = [
     {
       "version": "1.3",
       "name": "Puzzle 60",
-      "blockTip": "One castle, two pieces on the move!",
+      "blockTip": "Try castling!",
       "rows": 10,
       "cols": 16,
       "board": [
@@ -3128,7 +3128,7 @@ export const levels = [
         {
       "version": "1.3",
       "name": "Puzzle 64",
-      "blockTip": "Don't forget those three objectives while you're castling!",
+      "blockTip": "Try castling! Collect all 3 objectives.",
       "rows": 10,
       "cols": 16,
       "board": [
@@ -4137,7 +4137,7 @@ export const levels = [
       "movingPlatforms": [],
       "fog": false,
       "createdAt": "2026-06-25T06:08:41.451Z",
-      "blockTip": "Want to castle? Clear the path between king and special rook!"
+      "blockTip": "Try castling!"
     },
 
     // puzzle 79
@@ -4656,7 +4656,7 @@ export const levels = [
         {
       "version": "1.3",
       "name": "Puzzle 86",
-      "blockTip": "You move, the platform, ducks, and bombs move too!",
+      "blockTip": "Try castling! Watch the moving hazards.",
       "rows": 10,
       "cols": 16,
       "board": [

@@ -1,4 +1,5 @@
 import { MOVE_MARKER } from '../moveMarker.js';
+import { hasCastlingRight } from '../castlingMarker.js';
 import { installPieceImageLayer } from '../pieceImageLayer.js';
 import { ensurePlayerSelected } from '../playerSelection.js';
 import { installPieceMovementAnimation, playerDrawPosition } from '../pieceMovementAnimation.js';
@@ -417,8 +418,8 @@ export function register(game) {
 
               // Draw the player piece on top
               if (!game.pieceImageLayer) game.ctx.drawImage(game.pieceImages[player.pieceType], x + 8, y + 8, game.TILE_SIZE - 16, game.TILE_SIZE - 16);
-              if (!game.pieceImageLayer && player.pieceType === "castle_rook") {
-                game.drawCastleRookMarker(game.ctx, x, y, game.TILE_SIZE);
+              if (!game.pieceImageLayer && hasCastlingRight(player, game.players)) {
+                game.drawCastlingMarker(game.ctx, x, y, game.TILE_SIZE);
               }
             }
           }
@@ -520,8 +521,8 @@ export function register(game) {
 
         // Draw the player piece on top
         game.ctx.drawImage(game.pieceImages[player.pieceType], x + 8, y + 8, game.TILE_SIZE - 16, game.TILE_SIZE - 16);
-        if (player.pieceType === "castle_rook") {
-          game.drawCastleRookMarker(game.ctx, x, y, game.TILE_SIZE);
+        if (hasCastlingRight(player, game.players)) {
+          game.drawCastlingMarker(game.ctx, x, y, game.TILE_SIZE);
         }
       }
     });

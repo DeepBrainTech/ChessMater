@@ -302,7 +302,7 @@ export function register(game) {
     renderCtx.stroke();
     renderCtx.restore();
   };
-  game.drawCastleRookMarker = function (renderCtx, x, y, size) {
+  game.drawCastlingMarker = function (renderCtx, x, y, size) {
     if (game.pieceImageLayer && renderCtx === game.ctx) {
       game.pieceImageLayer.decorateCastle();
       return;
@@ -311,16 +311,21 @@ export function register(game) {
     const centerX = x + size * 0.76;
     const centerY = y + size * 0.24;
     renderCtx.save();
-    renderCtx.fillStyle = "rgba(245, 158, 11, 0.95)";
+    renderCtx.fillStyle = "rgba(22, 140, 170, 0.95)";
     renderCtx.beginPath();
     renderCtx.arc(centerX, centerY, radius, 0, Math.PI * 2);
     renderCtx.fill();
     renderCtx.strokeStyle = "rgba(255, 255, 255, 0.95)";
     renderCtx.lineWidth = Math.max(1, size * 0.035);
     renderCtx.beginPath();
-    renderCtx.moveTo(centerX - radius * 0.45, centerY);
-    renderCtx.lineTo(centerX - radius * 0.08, centerY + radius * 0.38);
-    renderCtx.lineTo(centerX + radius * 0.55, centerY - radius * 0.45);
+    renderCtx.moveTo(centerX - radius * 0.6, centerY);
+    renderCtx.lineTo(centerX + radius * 0.6, centerY);
+    renderCtx.moveTo(centerX - radius * 0.2, centerY - radius * 0.4);
+    renderCtx.lineTo(centerX - radius * 0.6, centerY);
+    renderCtx.lineTo(centerX - radius * 0.2, centerY + radius * 0.4);
+    renderCtx.moveTo(centerX + radius * 0.2, centerY - radius * 0.4);
+    renderCtx.lineTo(centerX + radius * 0.6, centerY);
+    renderCtx.lineTo(centerX + radius * 0.2, centerY + radius * 0.4);
     renderCtx.stroke();
     renderCtx.restore();
   };

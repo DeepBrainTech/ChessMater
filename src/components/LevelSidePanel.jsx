@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { subscribeGameUi } from "../game/uiBridge.js";
 import { game } from "../game/runtime.js";
+import CastlingGuideModal from "./modals/CastlingGuideModal.jsx";
+
+const hasCastlingPieces = () => game.currentPuzzleData?.players?.some(piece => piece.pieceType === "castle_rook") ?? false;
 
 export default function LevelSidePanel({ children }) {
   const [players, setPlayers] = useState(0);
@@ -9,12 +12,17 @@ export default function LevelSidePanel({ children }) {
   const [moves, setMoves] = useState(0);
   const [best, setBest] = useState(null);
   const [levelTip, setLevelTip] = useState(() => String(game.currentPuzzleData?.blockTip ?? "").trim());
+  const [castlingAvailable, setCastlingAvailable] = useState(hasCastlingPieces);
+  const [castlingGuideOpen, setCastlingGuideOpen] = useState(false);
+  const extraCastlingTip = levelTip.replace(/^Try castling!\s*/, '');
 
   useEffect(() => {
     return subscribeGameUi((event) => {
       if (event.type === "playerCount") setPlayers(event.count);
       if (event.type === "puzzleLoaded") {
         setLevelTip(event.blockTip || "");
+        setCastlingAvailable(hasCastlingPieces());
+        setCastlingGuideOpen(false);
       }
       if (event.type === "moveCount") setMoves(event.levelMoveCount);
       if (event.type === "fewestOtherMoves") setBest(Number.isFinite(event.bestMoves) ? event.bestMoves : null);
@@ -67,7 +75,14 @@ export default function LevelSidePanel({ children }) {
                 <span className="game-level-tips-icon" aria-hidden="true" />
                 Level Tips
               </h2>
-              <p aria-live="polite">{levelTip}</p>
+              <p aria-live="polite">{castlingAvailable ? <>
+                Try castling!{' '}
+                <button type="button" className="game-level-tips-learn"
+                  aria-haspopup="dialog" aria-controls="castlingGuideModal" onClick={() => setCastlingGuideOpen(true)}>
+                  Click to learn
+                </button>
+                {extraCastlingTip && ` ${extraCastlingTip}`}
+              </> : levelTip}</p>
             </div>
           </section>
         )}
@@ -76,6 +91,7 @@ export default function LevelSidePanel({ children }) {
       <section className="level-selector" aria-label="Level progress">
         <div className="level-grid" id="levelGrid" tabIndex={0} aria-label="关卡选择，可左右滑动"></div>
       </section>
+      {castlingGuideOpen && <CastlingGuideModal onClose={() => setCastlingGuideOpen(false)} />}
     </>
   );
 }

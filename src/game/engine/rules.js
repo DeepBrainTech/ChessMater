@@ -193,7 +193,7 @@ export function register(game) {
         game.fetchFewestOtherMovesForCurrentLevel();
       }
       game.cmEmitGameUi?.({ type: "puzzleLoaded", blockTip: rawTip });
-      ensurePlayerSelected(game, 0);
+      ensurePlayerSelected(game, -1);
       game.drawBoard();
     } catch (error) {
       game.updateStatus("Error loading puzzle: " + error.message);
@@ -715,6 +715,7 @@ export function register(game) {
     return false;
   };
   game.canCastle = function (kingIndex, rookIndex) {
+    if (game.gameWon) return false;
     if (kingIndex < 0 || rookIndex < 0 || kingIndex === rookIndex) return false;
     const king = game.players[kingIndex];
     const rook = game.players[rookIndex];
@@ -722,6 +723,7 @@ export function register(game) {
     if (king.pieceType !== "king" || rook.pieceType !== "castle_rook") return false;
     if (king.hasMoved || rook.hasMoved) return false;
     if (king.row !== rook.row) return false;
+    if (Math.abs(king.col - rook.col) < 2) return false;
     const direction = rook.col > king.col ? 1 : -1;
     const kingTargetCol = king.col + direction * 2;
     const rookTargetCol = kingTargetCol - direction;
@@ -729,7 +731,7 @@ export function register(game) {
     const start = Math.min(king.col, rook.col) + 1;
     const end = Math.max(king.col, rook.col);
     for (let col = start; col < end; col++) {
-      if (game.board[king.row][col] !== game.CELL_TYPES.EMPTY || game.getPlayerAt(king.row, col) !== -1) {
+      if (game.board[king.row][col] !== game.CELL_TYPES.EMPTY || game.getPlayerAt(king.row, col) !== -1 || game.getDuckAt(king.row, col) !== -1) {
         return false;
       }
     }
@@ -774,6 +776,17 @@ export function register(game) {
         col: rookTargetCol
       }
     });
+    game.levelMoveCount += 1;
+    game.recordAchievementMove?.();
+    game.updateMoveCountDisplay();
+    // Both pieces traverse squares, so neither can bypass an active laser.
+    for (const [index, piece, targetCol] of [[kingIndex, king, kingTargetCol], [rookIndex, rook, rookTargetCol]]) {
+      const hit = game.getActiveLaserHitOnMove(piece, piece.row, targetCol);
+      if (hit) {
+        game.handleLaserCollision(index, hit.row, hit.col);
+        return true;
+      }
+    }
     game.board[oldKingRow][oldKingCol] = game.CELL_TYPES.EMPTY;
     game.board[oldRookRow][oldRookCol] = game.CELL_TYPES.EMPTY;
     king.col = kingTargetCol;
@@ -784,18 +797,9 @@ export function register(game) {
     game.board[rook.row][rook.col] = game.CELL_TYPES.PLAYER;
     game.visitedSquares[king.row][king.col] = true;
     game.visitedSquares[rook.row][rook.col] = true;
-    game.levelMoveCount += 1;
-    game.recordAchievementMove?.();
-    game.updateMoveCountDisplay();
     game.updateStatus(direction > 0 ? "Kingside castling!" : "Queenside castling!");
     game.checkWinCondition();
-    if (game.gravityEnabled) {
-      game.applyGravity();
-    } else if (game.antigravityEnabled) {
-      game.applyAntigravity();
-    } else {
-      game.tryCapturePendingMoveTrace(true);
-    }
+    game.resolvePlayerMovePhysics();
     return true;
   };
   game.movePlayer = function (playerIndex, newRow, newCol, { animate = true } = {}) {
@@ -889,7 +893,15 @@ export function register(game) {
 
     game.checkWinCondition();
 
-    // Apply gravity or antigravity after moving
+    if (game.gameWon) return;
+    game.resolvePlayerMovePhysics();
+    const moveSound = document.getElementById("moveSound");
+    if (moveSound) {
+      game.playSound(moveSound);
+    }
+  };
+  // Ordinary moves and castling share physics and consume one counter turn.
+  game.resolvePlayerMovePhysics = function () {
     if (game.gameWon) return;
     if (game.gravityEnabled && !game.antigravityEnabled) {
       const before = game.fallingPieces.length;
@@ -921,10 +933,6 @@ export function register(game) {
     } else {
       // Gravity off → decrement now (after checking for immediate win above)
       game.decrementCounterAfterMove();
-    }
-    const moveSound = document.getElementById("moveSound");
-    if (moveSound) {
-      game.playSound(moveSound);
     }
   };
   game.cloneGameData = function (data) {

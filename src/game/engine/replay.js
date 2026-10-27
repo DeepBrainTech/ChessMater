@@ -1,3 +1,5 @@
+import { hasCastlingRight } from '../castlingMarker.js';
+
 export function register(game) {
   game.buildCurrentReplaySnapshot = function (moveMeta = null) {
     return {
@@ -151,15 +153,15 @@ export function register(game) {
       }
     }
   };
-  game.drawReplayPlayerPiece = function (replayCtx, pieceType, row, col, ox, oy, tile) {
+  game.drawReplayPlayerPiece = function (replayCtx, pieceType, row, col, ox, oy, tile, showCastlingMarker = false) {
     const x = ox + col * tile;
     const y = oy + row * tile;
     const pad = Math.max(1, Math.floor(tile * 0.13));
     const img = game.pieceImages[pieceType];
     if (img && img.complete) {
       replayCtx.drawImage(img, x + pad, y + pad, tile - pad * 2, tile - pad * 2);
-      if (pieceType === "castle_rook") {
-        game.drawCastleRookMarker(replayCtx, x, y, tile);
+      if (showCastlingMarker) {
+        game.drawCastlingMarker(replayCtx, x, y, tile);
       }
       return;
     }
@@ -172,8 +174,8 @@ export function register(game) {
     replayCtx.textBaseline = "middle";
     replayCtx.font = `600 ${Math.max(7, Math.floor(tile * 0.35))}px Segoe UI`;
     replayCtx.fillText(String(pieceType || "P").charAt(0).toUpperCase(), x + tile / 2, y + tile / 2 + 0.5);
-    if (pieceType === "castle_rook") {
-      game.drawCastleRookMarker(replayCtx, x, y, tile);
+    if (showCastlingMarker) {
+      game.drawCastlingMarker(replayCtx, x, y, tile);
     }
   };
   game.drawReplaySnapshotOnCanvas = function (index, canvasEl, stepEl, eventEl) {
@@ -218,7 +220,7 @@ export function register(game) {
     }
     for (const p of playersData) {
       if (!p || !Number.isFinite(p.row) || !Number.isFinite(p.col)) continue;
-      game.drawReplayPlayerPiece(replayCtx, p.pieceType, p.row, p.col, ox, oy, tile);
+      game.drawReplayPlayerPiece(replayCtx, p.pieceType, p.row, p.col, ox, oy, tile, hasCastlingRight(p, playersData));
     }
     if (stepEl) {
       const moveCounts = game.fewestOtherMovesReplayMoveCounts;

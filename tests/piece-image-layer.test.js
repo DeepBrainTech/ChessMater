@@ -48,7 +48,11 @@ test('a new frame clears stale pieces and preserves goal badges and menu occlusi
   layer.decorateCastle();
   assert.equal(sprite.children[1].hidden, true);
   assert.equal(sprite.children[3].hidden, false);
+  assert.equal(sprite.children[3].textContent, '↔');
   assert.equal(sprite.children[0].src, '/assets/images/game/piece-rook.svg');
+  layer.beginFrame();
+  ctx.drawImage({ src: '/assets/images/game/piece-rook.svg' }, 8, 12, 84, 84);
+  assert.equal(sprite.children[3].hidden, true, 'A spent castling badge does not persist into the next frame');
   lifecycle.dispose();
   assert.equal(parent.children.length, 0);
   assert.equal(ctx.drawImage, native);

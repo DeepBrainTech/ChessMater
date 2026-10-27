@@ -1,5 +1,7 @@
 const CHESS_IMAGE = /\/piece-(?:dark-king|king|queen|rook|bishop|knight|pawn)\.svg(?:[?#]|$)/;
 
+import { CASTLING_SYMBOL } from './castlingMarker.js';
+
 // Keep the engine's drawing coordinates and transforms, but render chess art as
 // image elements. Board tiles and effects continue to use the canvas.
 export function installPieceImageLayer(game) {
@@ -60,7 +62,7 @@ export function installPieceImageLayer(game) {
     },
     decorateCastle() {
       if (!last) return;
-      last.badges.castle.hidden = false; last.badges.castle.textContent = '✓';
+      last.badges.castle.hidden = false; last.badges.castle.textContent = CASTLING_SYMBOL;
     },
     occludeRect(x, y, width, height) {
       for (const sprite of sprites) {

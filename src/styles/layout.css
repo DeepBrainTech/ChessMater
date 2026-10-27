@@ -102,7 +102,7 @@ body.in-game .container.consumer-mode#mainContainer {
 .game-piece-badge { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 32%; height: 32%; transform: translate(-50%, -50%); border-radius: 50%; background: #000b; color: white; font: bold 20cqw/1 Arial, sans-serif; }
 .game-piece-badge--top { top: 0; transform: translate(-50%, 0); }
 .game-piece-badge--urgent { color: red; }
-.game-piece-badge--castle { left: auto; right: 0; top: 0; transform: none; background: #f59e0bf2; border: 1px solid white; }
+.game-piece-badge--castle { left: auto; right: 0; top: 0; transform: none; background: #168caaf2; border: 1px solid white; }
 #gameSidePanel {
   display: flex;
   grid-area: side;
@@ -272,6 +272,18 @@ body.in-game .container.consumer-mode#mainContainer {
   font: 700 clamp(13px, calc(22 * var(--u)), 22px)/1.45 "Game Alegreya", Georgia, serif;
   overflow-wrap: anywhere;
 }
+.game-level-tips-learn {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #9a590b;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.game-level-tips-learn:focus-visible { outline: 2px solid #9a590b; outline-offset: 3px; }
 .game-utility-actions { display: flex; align-items: center; justify-content: center; gap: calc(24 * var(--u)); }
 #gameTopRightControls button {
   position: relative;

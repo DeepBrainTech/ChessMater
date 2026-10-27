@@ -501,6 +501,57 @@ try {
   }
   console.log('Beginner guide pages, animation, responsive layouts, reduced motion, focus and start flow passed.');
   if (!production) {
+    const viewport = await evaluate('({ width: innerWidth, height: innerHeight })');
+    for (const number of [53, 58, 60, 64, 78, 86]) {
+      await evaluate(`(async () => { const { game } = await import('/src/game/runtime.js'); game.loadPuzzle(game.LEVELS[${number - 1}]); })()`);
+      await until('document.querySelector(".game-level-tips-learn") && document.querySelector(".game-level-tips p").textContent.startsWith("Try castling!")');
+    }
+    await evaluate(`(async () => {
+      const { game } = await import('/src/game/runtime.js');
+      game.loadPuzzle(game.LEVELS[52]);
+      window.__castlingBefore = JSON.stringify({ players: game.players, moves: game.levelMoveCount, hintCredits: game.hintCredits });
+    })()`);
+    await evaluate('document.querySelector(".game-level-tips-learn").focus(); document.querySelector(".game-level-tips-learn").click()');
+    await until('document.querySelector("#castlingGuideModal.active")');
+    assert.equal(await evaluate('document.activeElement.dataset.piece'), 'king');
+    for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+      await command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      await delay(150);
+      assert.ok(await evaluate(`(() => {
+        const content = document.querySelector('.castling-content');
+        const bounds = content.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= innerWidth + 1 && bounds.top >= 0
+          && bounds.bottom <= innerHeight + 1 && content.scrollWidth <= content.clientWidth + 1;
+      })()`), `Castling guide fits ${width}x${height}`);
+      if (artifactDir) {
+        const screenshot = await command('Page.captureScreenshot', { format: 'png' });
+        fs.writeFileSync(path.join(artifactDir, `castling-${width}.png`), Buffer.from(screenshot.data, 'base64'));
+      }
+    }
+    await command('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false });
+    await evaluate('document.querySelector(".castling-piece[data-piece=king]").click()');
+    await until('document.querySelector(".castling-board").dataset.phase === "selected"');
+    await evaluate('document.querySelector(".castling-piece[data-piece=rook]").click()');
+    await until('document.querySelector(".castling-board").dataset.phase === "done"');
+    assert.deepEqual(await evaluate('[...document.querySelectorAll(".castling-piece")].map(p => [p.dataset.row, p.dataset.col])'), [['1', '3'], ['2', '2']]);
+    assert.ok(await evaluate(`(async () => {
+      const { game } = await import('/src/game/runtime.js');
+      return window.__castlingBefore === JSON.stringify({ players: game.players, moves: game.levelMoveCount, hintCredits: game.hintCredits });
+    })()`), 'Practice does not change real level progress or spend Hint credits');
+    await evaluate('document.querySelector(".castling-retry").click()');
+    await until('document.querySelector(".castling-board").dataset.phase === "ready"');
+    await evaluate('document.querySelector("#castlingGuideModal").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
+    await until('!document.querySelector("#castlingGuideModal")');
+    assert.equal(await evaluate('document.activeElement.classList.contains("game-level-tips-learn")'), true);
+    await evaluate('document.querySelector(".game-level-tips-learn").click()');
+    await until('document.querySelector("#castlingGuideModal.active")');
+    await evaluate('document.querySelector(".castling-actions .start-screen-action--guide").click()');
+    await until('!document.querySelector("#castlingGuideModal")');
+    await evaluate(`(async () => { const { game } = await import('/src/game/runtime.js'); game.loadPuzzle(game.LEVELS[0]); })()`);
+    await until('!document.querySelector(".game-level-tips-learn")');
+    console.log('Castling tips, interactive practice, gravity, responsive layouts, focus and dismissal passed.');
+  }
+  if (!production) {
     const result = await evaluate(`(async () => {
       const { game } = await import('/src/game/runtime.js');
       const loaded = game.currentPuzzleData?.name;
@@ -509,7 +560,7 @@ try {
       for (const level of game.LEVELS) {
         game.loadPuzzle(level);
         if (!game.currentPuzzleData || game.board.length !== level.rows) throw new Error('Level failed: ' + level.name);
-        if (game.players.length && game.selectedPlayerIndex !== 0) throw new Error('Level did not auto-select its first piece: ' + level.name);
+        if (game.selectedPlayerIndex !== -1) throw new Error('Level auto-selected a piece: ' + level.name);
         game.drawBoard();
         const snapshot = game.buildCurrentReplaySnapshot();
         game.fewestOtherMovesReplayPath = [snapshot];
