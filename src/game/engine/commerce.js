@@ -562,6 +562,10 @@ export function register(game) {
     const pending = (async () => {
       try {
         game.hintPendingRunId = runId;
+        // Save the win before allowing a post-completion Hint purchase.
+        if (game.gameWon && game.ensureAchievementCompletion && !await game.ensureAchievementCompletion()) {
+          throw new Error('Completion delivery pending');
+        }
         await game.consumeLocalHintCredit(runId);
         if (!current()) return false;
         game.hintPendingRunId = null;

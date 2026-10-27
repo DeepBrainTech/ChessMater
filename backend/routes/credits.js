@@ -1,3 +1,5 @@
+const { lockHint } = require('../achievements');
+
 module.exports = function ({
   app,
   authenticate,
@@ -47,6 +49,7 @@ module.exports = function ({
     try {
       client = await pool.connect();
       await client.query('BEGIN');
+      await lockHint(client, req.user.user_id, requestId);
       const claimed = await client.query(`
         INSERT INTO user_hint_credit_uses (portal_user_id, request_id)
         VALUES ($1, $2)

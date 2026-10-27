@@ -1,4 +1,5 @@
 const { COINS_PER_LEVEL, LAST_REWARDED_LEVEL, deliverLevelReward } = require('../level-rewards');
+const { completeAttempt, unlockAchievements, notifyLater } = require('../achievements');
 
 module.exports = function ({
   app,
@@ -26,6 +27,7 @@ module.exports = function ({
     }
   });
   app.post('/progress', authenticate, async (req, res) => {
+    const tracked = req.body?.attempt_id !== undefined;
     const parsed = Number.parseInt(req.body?.maxUnlocked, 10);
     const maxUnlocked = Number.isFinite(parsed) ? parsed : 1;
     const parsedLevel = Number.parseInt(req.body?.level, 10);
@@ -41,6 +43,10 @@ module.exports = function ({
     let rewardPending = false;
     try {
       await client.query('BEGIN');
+      if (tracked) await completeAttempt(client, req.user.user_id, req.body, moves);
+      if (!tracked && level > 0 && level <= LAST_REWARDED_LEVEL && moves !== null) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext('chessmater-record'), $1)", [level]);
+      }
       const previousProgress = await client.query('SELECT max_unlocked FROM user_progress WHERE portal_user_id = $1', [req.user.user_id]);
       const previousUnlocked = previousProgress.rows[0]?.max_unlocked || 1;
       await client.query(`
@@ -93,11 +99,13 @@ module.exports = function ({
         });
       }
       const creditsResult = await client.query('SELECT undo_credits, antigravity_credits FROM user_progress WHERE portal_user_id = $1', [req.user.user_id]);
+      if (tracked) await unlockAchievements(client, req.user.user_id);
       const undoCredits = Number.parseInt(creditsResult.rows[0]?.undo_credits, 10);
       const antigravityCredits = Number.parseInt(creditsResult.rows[0]?.antigravity_credits, 10);
       await client.query('COMMIT');
       client.release();
       released = true;
+      if (tracked) notifyLater(pool, req.user.user_id);
       let coinReward = 0;
       if (level) {
         try {
@@ -120,8 +128,8 @@ module.exports = function ({
         await client.query('ROLLBACK');
       } catch (_) {}
       console.error('Error saving progress:', err);
-      res.status(500).json({
-        error: 'Failed to save progress'
+      res.status(err.status || 500).json({
+        error: err.status ? err.message : 'Failed to save progress'
       });
     } finally {
       if (!released) client.release();

@@ -39,6 +39,8 @@ const corsOptions = {
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Grant-Token']
 };
 app.use(cors(corsOptions));
+// A bounded solution trace can exceed Express's default 100 KB JSON limit.
+app.use('/progress', express.json({ limit: '2mb' }));
 app.use(express.json());
 function parseCookies(cookieHeader) {
   const out = {};
@@ -370,6 +372,7 @@ require("./routes/progress")({
   pool
 });
 require('./level-rewards').registerLevelRewards({ app, authenticate, pool });
+require('./achievements').registerAchievements({ app, authenticate, pool });
 require("./routes/credits")({
   app,
   authenticate,

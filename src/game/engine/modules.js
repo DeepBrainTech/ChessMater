@@ -9,4 +9,5 @@ import * as tiles from './tiles.js';
 import * as replay from './replay.js';
 import * as sprites from './sprites.js';
 import * as moves from './moves.js';
-export const modules = [tiles, replay, sprites, moves, state, commerce, presentation, rules, render, effects, input];
+import * as achievements from './achievements.js';
+export const modules = [tiles, replay, sprites, moves, state, commerce, achievements, presentation, rules, render, effects, input];

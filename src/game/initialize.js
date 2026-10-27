@@ -30,6 +30,7 @@ export function initializeGame({ editor = false } = {}) {
   }
   return () => {
     if (!lifecycle.active) return;
+    void game.flushAchievementTracking?.();
     lifecycle.dispose();
     document.querySelectorAll('audio').forEach(audio => audio.pause());
     game.confettiStyle?.remove();

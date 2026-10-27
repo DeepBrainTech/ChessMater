@@ -3,6 +3,7 @@ import { ensurePlayerSelected } from '../playerSelection.js';
 export function register(game) {
   game.loadPuzzle = // --- Load puzzle from JSON file ---
   function (puzzleData, { preserveHint = false, preserveAntigravity = false } = {}) {
+    void game.flushAchievementTracking?.();
     game.cancelPieceMoveAnimation?.();
     game.currentPuzzleData = JSON.parse(JSON.stringify(puzzleData)); // Deep copy
     game.moveHistorySnapshots = [];
@@ -178,6 +179,7 @@ export function register(game) {
       }
       const descText = document.getElementById("blockDescription");
       game.currentLevelIndex = game.LEVELS.findIndex(lvl => lvl.name === puzzleData.name);
+      game.startAchievementAttempt?.();
       if (typeof game.highlightCurrentLevelButton === "function") {
         game.highlightCurrentLevelButton();
       }
@@ -538,14 +540,17 @@ export function register(game) {
     if (session.cmToken) {
       headers.Authorization = `Bearer ${session.cmToken}`;
     }
-    return game.apiFetchWithAuthRetry("/progress", {
+    const delivered = game.queueAchievementCompletion && !game.CM_EDITOR_PAGE
+      ? game.queueAchievementCompletion(progressData)
+      : game.apiFetchWithAuthRetry("/progress", {
       method: "POST",
       headers,
       body: jsonBody
     }).then(async res => {
       if (!res.ok) return null;
       return res.json().catch(() => null);
-    }).then(data => {
+    });
+    return delivered.then(data => {
       if (!data) return;
       if (data.coinReward === 200 && game.hintRunId === completedRunId && game.levelCompleteCoinReward) {
         game.levelCompleteCoinReward.hidden = false;
@@ -780,6 +785,7 @@ export function register(game) {
     game.visitedSquares[king.row][king.col] = true;
     game.visitedSquares[rook.row][rook.col] = true;
     game.levelMoveCount += 1;
+    game.recordAchievementMove?.();
     game.updateMoveCountDisplay();
     game.updateStatus(direction > 0 ? "Kingside castling!" : "Queenside castling!");
     game.checkWinCondition();
@@ -823,6 +829,7 @@ export function register(game) {
       pieceType
     });
     game.levelMoveCount += 1;
+    game.recordAchievementMove?.();
     game.updateMoveCountDisplay();
 
     // Check the full movement path against active lasers before moving.
