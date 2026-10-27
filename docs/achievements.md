@@ -7,11 +7,13 @@ No achievement statistics or new achievement tables are stored in the portal.
 ## Rules
 
 - `levels`: distinct official cleared levels; targets 10, 20, 30, 40, 50.
-- `records`: distinct levels where a completion established, beat, or tied the global fewest-moves record at server processing time; targets 1, 3, 5, 10, 20. This qualification is permanent.
-- `noHints`: distinct levels completed without a Hint purchase in their Hint scope before the completion was saved; targets 1, 5, 10, 20, 30. Restart preserves the paid Hint scope; leaving and re-entering creates a new one. Post-win Hint purchases wait until the completion is confirmed.
+- `records`: distinct levels where a completion established, beat, or tied the global fewest-moves record at server processing time; targets 10, 20, 30, 40, 50. This qualification is permanent.
+- `noHints`: distinct levels completed without a Hint purchase in their Hint scope before the completion was saved; targets 10, 20, 30, 40, 50. Restart preserves the paid Hint scope; leaving and re-entering creates a new one. Post-win Hint purchases wait until the completion is confirmed.
 - `moves`: committed legal player actions, including replays of a level and unsuccessful attempts; targets 50, 150, 500, 1500, 3000. Castling counts once. Undo does not reduce this counter; subsequent moves count again. Gravity, teleport effects, invalid clicks, animations and editor playtests do not count.
 
 Only official levels 1–105 participate. `levelMoveCount` remains the undoable score for the current solution; achievement move totals are separate.
+
+The raised `records` and `noHints` thresholds use rule version 2. `20261027_achievement_rule_versions.sql` preserves prior unlock rows and adds the rule version to their identity. Counters are not reset. Historical portal notifications remain unchanged; old pending events for these two groups are retired from delivery. Reaching a new threshold produces a new, independently deduplicated notification. `levels` and `moves` remain on version 1.
 
 ## Storage and delivery
 

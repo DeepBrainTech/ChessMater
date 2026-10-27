@@ -15,7 +15,7 @@ test('invalid or unofficial attempts cannot be tracked', () => {
 });
 
 test('notification outbox remains pending until the portal confirms all achievements', async () => {
-  const events = [{ group: 'records', tier: 0, target: 1 }];
+  const events = [{ group: 'records', tier: 0, target: 10, rule_version: 2 }];
   let marked = 0;
   const pool = { query: async sql => sql.startsWith('SELECT') ? { rows: events } : (marked++, { rows: [] }) };
   const secret = process.env.CHESSMATER_REWARD_SECRET;
@@ -70,6 +70,9 @@ test('PostgreSQL migration, retries, record ties, hints and permanent unlocks', 
       CREATE TABLE user_hint_credit_uses (portal_user_id TEXT, request_id TEXT, PRIMARY KEY(portal_user_id,request_id));`);
     const migration = await readFile(require('node:path').join(__dirname, '../migrations/20261027_achievements.sql'), 'utf8');
     await pool.query(migration); await pool.query(migration);
+    await pool.query("INSERT INTO achievement_unlocks (portal_user_id,achievement_group,tier,target) VALUES ('99','records',0,1)");
+    const versions = await readFile(require('node:path').join(__dirname, '../migrations/20261027_achievement_rule_versions.sql'), 'utf8');
+    await pool.query(versions); await pool.query(versions);
     const first = attempt(1, 50);
     await Promise.all([50, 30, 50].map(count => transaction(client => trackAttempt(client, '1', { ...first, total_moves: count }))));
     assert.equal((await readValues(pool, '1')).moves, 50);
@@ -91,7 +94,7 @@ test('PostgreSQL migration, retries, record ties, hints and permanent unlocks', 
     await win('1', attempt(2));
     assert.equal((await readValues(pool, '1')).noHints, 2);
     const unlocks = await pool.query("SELECT * FROM achievement_unlocks WHERE portal_user_id='1' AND achievement_group='noHints'");
-    assert.equal(unlocks.rows.length, 1);
+    assert.equal(unlocks.rows.length, 0);
     await pool.query("INSERT INTO user_level_stats VALUES ('1',106,1)");
     assert.equal((await readValues(pool, '1')).levels, 2);
     await assert.rejects(transaction(async client => { await trackAttempt(client, '1', attempt(3, 100)); throw Error('rollback'); }));
@@ -106,6 +109,32 @@ test('PostgreSQL migration, retries, record ties, hints and permanent unlocks', 
       await hintClient.query('COMMIT');
       assert.equal((await completion).noHints, 0);
     } finally { hintClient.release(); }
+    await pool.query(`INSERT INTO user_level_achievements (portal_user_id, level_index, record_achieved_at, no_hint_achieved_at)
+      SELECT '99', i, NOW(), NOW() FROM generate_series(1,9) i`);
+    await transaction(client => unlockAchievements(client, '99'));
+    assert.equal((await pool.query("SELECT * FROM achievement_unlocks WHERE portal_user_id='99' AND rule_version=2")).rows.length, 0);
+    await pool.query("INSERT INTO user_level_achievements (portal_user_id, level_index, record_achieved_at, no_hint_achieved_at) VALUES ('99',10,NOW(),NOW())");
+    await transaction(client => unlockAchievements(client, '99'));
+    const current = await pool.query("SELECT * FROM achievement_unlocks WHERE portal_user_id='99' AND rule_version=2");
+    assert.equal(current.rows.length, 2);
+    assert.ok(current.rows.every(row => row.target === 10 && row.tier === 0));
+    const secretBefore = process.env.CHESSMATER_REWARD_SECRET;
+    process.env.CHESSMATER_REWARD_SECRET = 'threshold-migration-test-secret';
+    try {
+      await deliverNotifications(pool, '99', async (url, options) => {
+        const events = jwt.decode(options.headers.Authorization.slice(7)).achievements;
+        assert.equal(events.length, 2);
+        assert.ok(events.every(event => event.target === 10 && event.rule_version === 2));
+        return { ok: true, json: async () => ({ success: true, data: { game_key: 'chessmater', accepted: events } }) };
+      });
+    } finally {
+      if (secretBefore === undefined) delete process.env.CHESSMATER_REWARD_SECRET;
+      else process.env.CHESSMATER_REWARD_SECRET = secretBefore;
+    }
+    const history = await pool.query("SELECT * FROM achievement_unlocks WHERE portal_user_id='99' AND rule_version=1");
+    assert.equal(history.rows.length, 1);
+    assert.equal(history.rows[0].target, 1);
+    assert.equal(history.rows[0].notified_at, null);
   } finally {
     if (pool) await pool.end();
     await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);

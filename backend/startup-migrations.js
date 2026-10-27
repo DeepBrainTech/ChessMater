@@ -8,6 +8,7 @@ async function runStartupMigrations(pool) {
     '20261019_drop_level_undo_rewards.sql',
     '20261020_level_coin_rewards.sql',
     '20261027_achievements.sql',
+    '20261027_achievement_rule_versions.sql',
   ].map(file => readFile(path.join(__dirname, 'migrations', file), 'utf8')))).join('\n');
   const client = await pool.connect();
   try {

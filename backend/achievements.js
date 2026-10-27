@@ -1,9 +1,11 @@
 const jwt = require('jsonwebtoken');
 
 const TARGETS = Object.freeze({
-  levels: [10, 20, 30, 40, 50], records: [1, 3, 5, 10, 20],
-  noHints: [1, 5, 10, 20, 30], moves: [50, 150, 500, 1500, 3000],
+  levels: [10, 20, 30, 40, 50], records: [10, 20, 30, 40, 50],
+  noHints: [10, 20, 30, 40, 50], moves: [50, 150, 500, 1500, 3000],
 });
+const RULE_VERSIONS = Object.freeze({ levels: 1, records: 2, noHints: 2, moves: 1 });
+const ACTIVE_UNLOCKS = "((achievement_group IN ('levels', 'moves') AND rule_version = 1) OR (achievement_group IN ('records', 'noHints') AND rule_version = 2))";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function invalid(message) {
@@ -93,7 +95,7 @@ async function unlockAchievements(client, userId) {
   for (const [group, targets] of Object.entries(TARGETS)) {
     for (const [tier, target] of targets.entries()) {
       if (values[group] >= target) await client.query(`INSERT INTO achievement_unlocks
-        (portal_user_id, achievement_group, tier, target) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [String(userId), group, tier, target]);
+        (portal_user_id, achievement_group, tier, target, rule_version) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`, [String(userId), group, tier, target, RULE_VERSIONS[group]]);
     }
   }
   return values;
@@ -104,8 +106,8 @@ function deliverNotifications(pool, userId, send = fetch) {
   const uid = String(userId);
   if (deliveries.has(uid)) return deliveries.get(uid);
   const pending = (async () => {
-    const rows = await pool.query(`SELECT achievement_group AS "group", tier, target FROM achievement_unlocks
-      WHERE portal_user_id = $1 AND notified_at IS NULL ORDER BY unlocked_at, achievement_group, tier LIMIT 20`, [uid]);
+    const rows = await pool.query(`SELECT achievement_group AS "group", tier, target, rule_version FROM achievement_unlocks
+      WHERE portal_user_id = $1 AND notified_at IS NULL AND ${ACTIVE_UNLOCKS} ORDER BY unlocked_at, achievement_group, tier LIMIT 20`, [uid]);
     if (!rows.rows.length) return;
     const secret = process.env.CHESSMATER_REWARD_SECRET || process.env.CHESSMATER_JWT_SECRET;
     const token = jwt.sign({ user_id: uid, purpose: 'achievement-unlocks', achievements: rows.rows }, secret, {
@@ -122,7 +124,7 @@ function deliverNotifications(pool, userId, send = fetch) {
       throw new Error('Portal did not confirm achievement delivery');
     }
     for (const row of rows.rows) await pool.query(`UPDATE achievement_unlocks SET notified_at = NOW()
-      WHERE portal_user_id = $1 AND achievement_group = $2 AND tier = $3 AND notified_at IS NULL`, [uid, row.group, row.tier]);
+      WHERE portal_user_id = $1 AND achievement_group = $2 AND tier = $3 AND rule_version = $4 AND notified_at IS NULL`, [uid, row.group, row.tier, row.rule_version]);
   })().finally(() => deliveries.delete(uid));
   deliveries.set(uid, pending);
   return pending;
@@ -167,7 +169,7 @@ function registerAchievements({ app, authenticate, pool }) {
   // Persisted unlocks are retried even after the browser closes.
   const timer = setInterval(async () => {
     try {
-      const pending = await pool.query('SELECT DISTINCT portal_user_id FROM achievement_unlocks WHERE notified_at IS NULL LIMIT 50');
+      const pending = await pool.query(`SELECT DISTINCT portal_user_id FROM achievement_unlocks WHERE notified_at IS NULL AND ${ACTIVE_UNLOCKS} LIMIT 50`);
       await Promise.allSettled(pending.rows.map(row => deliverNotifications(pool, row.portal_user_id)));
     } catch (error) { console.warn('Achievement delivery retry failed:', error.message); }
   }, 30000);
