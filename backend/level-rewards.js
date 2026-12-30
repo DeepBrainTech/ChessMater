@@ -9,7 +9,7 @@ async function deliverLevelReward(pool, userId, level, send = fetch) {
   const pending = await pool.query(`SELECT level_index FROM user_level_coin_rewards
     WHERE portal_user_id = $1 AND level_index = $2 AND rewarded_at IS NULL`, [String(userId), level]);
   if (!pending.rows.length) return false;
-  const secret = process.env.CHESSMATER_REWARD_SECRET || process.env.CHESSMATER_JWT_SECRET;
+  const secret = process.env.CHESSMATER_JWT_SECRET?.trim();
   const token = jwt.sign({ user_id: String(userId), level, purpose: 'first-clear-reward' }, secret, {
     algorithm: process.env.CHESSMATER_JWT_ALG || 'HS256',
     audience: `${GAME_KEY}-level-reward`, issuer: `${GAME_KEY}-game`, expiresIn: 60,

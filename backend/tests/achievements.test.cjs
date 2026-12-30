@@ -18,13 +18,13 @@ test('notification outbox remains pending until the portal confirms all achievem
   const events = [{ group: 'records', tier: 0, target: 10, rule_version: 2 }];
   let marked = 0;
   const pool = { query: async sql => sql.startsWith('SELECT') ? { rows: events } : (marked++, { rows: [] }) };
-  const secret = process.env.CHESSMATER_REWARD_SECRET;
-  process.env.CHESSMATER_REWARD_SECRET = 'achievement-outbox-test-secret';
+  const secret = process.env.CHESSMATER_JWT_SECRET;
+  process.env.CHESSMATER_JWT_SECRET = 'achievement-outbox-test-secret';
   try {
     await assert.rejects(deliverNotifications(pool, '1', async () => ({ ok: true, json: async () => ({ success: true, data: { game_key: 'chessmater', accepted: [] } }) })));
     assert.equal(marked, 0);
     await deliverNotifications(pool, '1', async (url, options) => {
-      const claims = jwt.verify(options.headers.Authorization.slice(7), process.env.CHESSMATER_REWARD_SECRET,
+      const claims = jwt.verify(options.headers.Authorization.slice(7), process.env.CHESSMATER_JWT_SECRET,
         { audience: 'chessmater-achievements', issuer: 'chessmater-game' });
       assert.equal(claims.user_id, '1');
       assert.equal(claims.purpose, 'achievement-unlocks');
@@ -33,8 +33,8 @@ test('notification outbox remains pending until the portal confirms all achievem
     });
     assert.equal(marked, 1);
   } finally {
-    if (secret === undefined) delete process.env.CHESSMATER_REWARD_SECRET;
-    else process.env.CHESSMATER_REWARD_SECRET = secret;
+    if (secret === undefined) delete process.env.CHESSMATER_JWT_SECRET;
+    else process.env.CHESSMATER_JWT_SECRET = secret;
   }
 });
 
@@ -118,8 +118,8 @@ test('PostgreSQL migration, retries, record ties, hints and permanent unlocks', 
     const current = await pool.query("SELECT * FROM achievement_unlocks WHERE portal_user_id='99' AND rule_version=2");
     assert.equal(current.rows.length, 2);
     assert.ok(current.rows.every(row => row.target === 10 && row.tier === 0));
-    const secretBefore = process.env.CHESSMATER_REWARD_SECRET;
-    process.env.CHESSMATER_REWARD_SECRET = 'threshold-migration-test-secret';
+    const secretBefore = process.env.CHESSMATER_JWT_SECRET;
+    process.env.CHESSMATER_JWT_SECRET = 'threshold-migration-test-secret';
     try {
       await deliverNotifications(pool, '99', async (url, options) => {
         const events = jwt.decode(options.headers.Authorization.slice(7)).achievements;
@@ -128,8 +128,8 @@ test('PostgreSQL migration, retries, record ties, hints and permanent unlocks', 
         return { ok: true, json: async () => ({ success: true, data: { game_key: 'chessmater', accepted: events } }) };
       });
     } finally {
-      if (secretBefore === undefined) delete process.env.CHESSMATER_REWARD_SECRET;
-      else process.env.CHESSMATER_REWARD_SECRET = secretBefore;
+      if (secretBefore === undefined) delete process.env.CHESSMATER_JWT_SECRET;
+      else process.env.CHESSMATER_JWT_SECRET = secretBefore;
     }
     const history = await pool.query("SELECT * FROM achievement_unlocks WHERE portal_user_id='99' AND rule_version=1");
     assert.equal(history.rows.length, 1);

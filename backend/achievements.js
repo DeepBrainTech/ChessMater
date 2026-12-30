@@ -109,7 +109,7 @@ function deliverNotifications(pool, userId, send = fetch) {
     const rows = await pool.query(`SELECT achievement_group AS "group", tier, target, rule_version FROM achievement_unlocks
       WHERE portal_user_id = $1 AND notified_at IS NULL AND ${ACTIVE_UNLOCKS} ORDER BY unlocked_at, achievement_group, tier LIMIT 20`, [uid]);
     if (!rows.rows.length) return;
-    const secret = process.env.CHESSMATER_REWARD_SECRET || process.env.CHESSMATER_JWT_SECRET;
+    const secret = process.env.CHESSMATER_JWT_SECRET?.trim();
     const token = jwt.sign({ user_id: uid, purpose: 'achievement-unlocks', achievements: rows.rows }, secret, {
       algorithm: process.env.CHESSMATER_JWT_ALG || 'HS256', audience: 'chessmater-achievements', issuer: 'chessmater-game', expiresIn: 60,
     });

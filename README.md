@@ -206,6 +206,6 @@ Asset reads use the shared `GET /api/user/assets` endpoint with the portal login
 
 ### Shared portal level rewards
 
-The game backend calls `POST /api/games/{api_slug}/level-rewards/claim` with `api_slug=chessmater`. The token contains `user_id` (a portal account ID string), `level`, `purpose=first-clear-reward`, `aud=chessmater-level-reward`, `iss=chessmater-game`, and a 60-second expiry. Signing uses `CHESSMATER_REWARD_SECRET` when set, otherwise `CHESSMATER_JWT_SECRET`, with `CHESSMATER_JWT_ALG` (HS256 by default).
+The game backend calls `POST /api/games/{api_slug}/level-rewards/claim` with `api_slug=chessmater`. The token contains `user_id` (a portal account ID string), `level`, `purpose=first-clear-reward`, `aud=chessmater-level-reward`, `iss=chessmater-game`, and a 60-second expiry. Both backends use the same `CHESSMATER_JWT_SECRET` and `CHESSMATER_JWT_ALG` (HS256 by default).
 
 The portal determines amounts from `config/game_rewards.py` and returns `data.game_key`, `data.level`, `data.rewards`, `data.already_claimed`, and `data.assets`. The game acknowledges a pending record only after the matching game/level and `rewards.coins=200` are confirmed. Portal claim identities remain unchanged so previously paid levels cannot pay again. Deploy both backends together; the old `first-clear-coins` token purpose and flat `data.coins` response are retired.
