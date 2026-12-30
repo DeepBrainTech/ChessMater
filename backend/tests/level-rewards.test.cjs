@@ -7,7 +7,7 @@ test('reward delivery signs only the server-fixed completion and confirms portal
   process.env.CHESSMATER_JWT_SECRET = 'isolated-level-reward-secret';
   let marked = false;
   const pool = { query: async sql => {
-    if (sql.startsWith('UPDATE')) marked = true;
+    if (sql.startsWith('DELETE')) marked = true;
     return { rows: [{ level_index: 3 }] };
   } };
   assert.equal(await deliverLevelReward(pool, 42, 3, async (url, options) => {
@@ -28,7 +28,7 @@ test('already delivered levels do not contact the portal; failed deliveries rema
     () => { throw new Error('must not call'); }), false);
   let writes = 0;
   const pending = { query: async sql => {
-    if (sql.startsWith('UPDATE')) writes++;
+    if (sql.startsWith('DELETE')) writes++;
     return { rows: [{ level_index: 3 }] };
   } };
   for (const result of [{ ok: false, success: false, coins: 200 }, { ok: true, success: true, coins: 999 }]) {
@@ -43,7 +43,7 @@ test('a response for a different game or level cannot acknowledge a pending rewa
   process.env.CHESSMATER_JWT_SECRET = 'isolated-level-reward-secret';
   let writes = 0;
   const pool = { query: async sql => {
-    if (sql.startsWith('UPDATE')) writes++;
+    if (sql.startsWith('DELETE')) writes++;
     return { rows: [{ level_index: 3 }] };
   } };
   for (const data of [

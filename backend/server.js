@@ -394,6 +394,7 @@ if (require.main === module) {
   (async () => {
     await ensureTables();
     await runStartupMigrations(pool);
+    require('./level-rewards').startLevelRewardRetry(pool);
     console.log('✅ Startup migrations completed');
     app.listen(PORT, () => {
       console.log('Server running on port ' + PORT);

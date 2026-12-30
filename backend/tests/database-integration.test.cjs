@@ -24,7 +24,7 @@ async function withSchema(run) {
         first_achieved_at TIMESTAMP, updated_at TIMESTAMP, PRIMARY KEY (portal_user_id, level_index));
       CREATE TABLE level_best_replays (level_index INT PRIMARY KEY, best_moves INT, best_path JSONB,
         owner_portal_user_id TEXT, first_achieved_at TIMESTAMP, updated_at TIMESTAMP);
-      CREATE TABLE user_level_coin_rewards (portal_user_id TEXT, level_index INT, rewarded_at TIMESTAMP,
+      CREATE TABLE pending_level_rewards (portal_user_id TEXT, level_index INT, attempts INT DEFAULT 0, retry_at TIMESTAMPTZ DEFAULT NOW(),
         PRIMARY KEY (portal_user_id, level_index));`);
     await run(pool);
   } finally {
@@ -88,6 +88,26 @@ test('PostgreSQL leaderboard ranks text accounts, pages globally, and breaks zer
   });
 });
 
+test('reward reservations survive failure and block competing workers through the capped backoff', databaseTest, async t => {
+  const { retryLevelRewards, deliverLevelReward } = require('../level-rewards');
+  process.env.CHESSMATER_JWT_SECRET = 'isolated-level-reward-secret';
+  const send = t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
+  await withSchema(async pool => {
+    await pool.query("INSERT INTO pending_level_rewards (portal_user_id, level_index) VALUES ('2', 1)");
+    for (const [index, delay] of [30, 60, 120, 300, 900, 900].entries()) {
+      await pool.query('UPDATE pending_level_rewards SET retry_at = NOW()');
+      const results = await Promise.allSettled([retryLevelRewards(pool), deliverLevelReward(pool, 2, 1)]);
+      assert.equal(results.filter(result => result.status === 'rejected').length, 1);
+      const { rows } = await pool.query(`SELECT attempts, EXTRACT(EPOCH FROM retry_at - NOW())::float AS seconds
+        FROM pending_level_rewards`);
+      assert.equal(rows[0].attempts, index + 1);
+      assert.ok(rows[0].seconds > delay - 5 && rows[0].seconds <= delay);
+      await retryLevelRewards(pool);
+      assert.equal(send.mock.callCount(), index + 1);
+    }
+  });
+});
+
 test('PostgreSQL progress preserves best replays and rewards a first clear only once', databaseTest, async t => {
   process.env.CHESSMATER_JWT_SECRET = 'ci-progress-only-secret';
   let deliveries = 0;
@@ -105,7 +125,7 @@ test('PostgreSQL progress preserves best replays and rewards a first clear only 
     assert.equal((await submit(4)).coinReward, 0);
     assert.equal((await submit(6, 1)).coinReward, 0);
     assert.equal(deliveries, 1);
-    assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM user_level_coin_rewards')).rows[0].count, 1);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM pending_level_rewards')).rows[0].count, 0);
     const progress = await call('GET', '/progress', { userId: '2' });
     assert.equal(progress.maxUnlocked, 2, 'Replaying an older level never relocks later levels');
     assert.equal((await pool.query('SELECT best_moves FROM user_level_stats')).rows[0].best_moves, 4);
@@ -135,11 +155,16 @@ test('PostgreSQL startup migrations can run twice without losing progress or pur
       CREATE TABLE user_level_undo_rewards (portal_user_id TEXT);`);
     const { runStartupMigrations } = require('../startup-migrations');
     await runStartupMigrations(pool);
-    await pool.query("INSERT INTO user_level_coin_rewards (portal_user_id, level_index) VALUES ('2',1)");
+    await pool.query("INSERT INTO user_level_coin_rewards (portal_user_id, level_index, rewarded_at) VALUES ('2',1,NULL), ('2',2,NOW())");
+    await runStartupMigrations(pool);
+    assert.deepEqual((await pool.query('SELECT level_index FROM pending_level_rewards')).rows, [{ level_index: 1 }]);
+    assert.deepEqual((await pool.query('SELECT level_index FROM user_level_coin_rewards')).rows, [{ level_index: 2 }]);
+    await pool.query('DELETE FROM pending_level_rewards');
     await runStartupMigrations(pool);
     assert.equal((await pool.query('SELECT max_unlocked FROM user_progress')).rows[0].max_unlocked, 105);
     assert.equal((await pool.query('SELECT purchase_id FROM inventory_deliveries')).rows[0].purchase_id, 'already-paid');
     assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM user_level_coin_rewards')).rows[0].count, 1);
+    assert.equal((await pool.query('SELECT COUNT(*)::int AS count FROM pending_level_rewards')).rows[0].count, 0);
     assert.equal((await pool.query("SELECT to_regclass('public.user_level_replay_unlocks') AS table_name")).rows[0].table_name, null);
   } finally {
     if (pool) await pool.end();

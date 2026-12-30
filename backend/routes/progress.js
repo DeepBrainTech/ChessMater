@@ -60,7 +60,7 @@ module.exports = function ({
       if (level && level > 0 && moves !== null && moves !== undefined && moves >= 0) {
         const previous = await client.query('SELECT level_index FROM user_level_stats WHERE portal_user_id = $1 AND level_index = $2', [req.user.user_id, level]);
         if (!previous.rows.length && level === previousUnlocked && level <= LAST_REWARDED_LEVEL) {
-          await client.query(`INSERT INTO user_level_coin_rewards (portal_user_id, level_index)
+          await client.query(`INSERT INTO pending_level_rewards (portal_user_id, level_index)
             VALUES ($1, $2) ON CONFLICT (portal_user_id, level_index) DO NOTHING`, [req.user.user_id, level]);
         }
         console.log('Saving level stats for level:', level, 'with moves:', moves);

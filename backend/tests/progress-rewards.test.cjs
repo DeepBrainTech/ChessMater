@@ -9,7 +9,7 @@ async function fixture({ unlocked = 1, completed = false, pending = false } = {}
       queries.push(sql);
       if (sql.startsWith('SELECT max_unlocked')) return { rows: [{ max_unlocked: unlocked }] };
       if (sql.startsWith('SELECT level_index FROM user_level_stats')) return { rows: completed ? [{ level_index: 1 }] : [] };
-      if (sql.includes('INSERT INTO user_level_coin_rewards')) { reserved++; pending = true; }
+      if (sql.includes('INSERT INTO pending_level_rewards')) { reserved++; pending = true; }
       if (sql.includes('INSERT INTO user_level_stats')) completed = true;
       return { rows: [] };
     },
@@ -17,7 +17,7 @@ async function fixture({ unlocked = 1, completed = false, pending = false } = {}
   };
   const pool = { connect: async () => client, query: async sql => {
     assert.equal(released, true, 'release the transaction connection before contacting the portal');
-    if (sql.startsWith('UPDATE')) { pending = false; delivered++; return { rows: [{ level_index: 1 }] }; }
+    if (sql.startsWith('DELETE')) { pending = false; delivered++; return { rows: [{ level_index: 1 }] }; }
     return { rows: pending ? [{ level_index: 1 }] : [] };
   } };
   require('../routes/progress')({ app: { get() {}, post(path, auth, callback) { handler = callback; } }, authenticate() {}, pool });
